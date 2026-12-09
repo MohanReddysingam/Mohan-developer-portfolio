@@ -1,4 +1,3 @@
-
 from fastapi import (
     FastAPI,
     Depends,
@@ -34,7 +33,8 @@ app.add_middleware(
     CORSMiddleware,
     allow_origins=[
         "http://localhost:5173",
-        "http://127.0.0.1:5173"
+        "http://127.0.0.1:5173",
+        "https://mohan-developer-portfolio-iota.vercel.app"
     ],
     allow_credentials=True,
     allow_methods=["*"],
@@ -98,8 +98,6 @@ def create_contact(
 ):
 
     try:
-
-        # Save message in database
 
         new_contact = Contact(
 
