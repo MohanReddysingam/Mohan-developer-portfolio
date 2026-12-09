@@ -1,97 +1,83 @@
-
 import os
-import ssl
-import smtplib
+import json
 import logging
 
 from pathlib import Path
-from email.message import EmailMessage
+from urllib.request import Request, urlopen
+from urllib.error import HTTPError, URLError
 from dotenv import load_dotenv
+
 
 load_dotenv(Path(__file__).resolve().parent / ".env")
 
 logger = logging.getLogger(__name__)
 
-SMTP_HOST = os.getenv("SMTP_HOST", "smtp.gmail.com")
-SMTP_PORT = int(os.getenv("SMTP_PORT", "587"))
-
-SMTP_EMAIL = os.getenv("SMTP_EMAIL")
-SMTP_PASSWORD = os.getenv("SMTP_PASSWORD", "").replace(" ", "")
-RECEIVER_EMAIL = os.getenv("RECEIVER_EMAIL")
-
 
 def send_recruiter_email(name, email, company, message):
 
+    api_key = os.getenv("BREVO_API_KEY")
+    sender_email = os.getenv("BREVO_SENDER_EMAIL")
+    receiver_email = os.getenv("RECEIVER_EMAIL")
+
+    if not all([api_key, sender_email, receiver_email]):
+        logger.error("Brevo configuration is missing.")
+        return
+
+    payload = {
+        "sender": {
+            "name": "Mohan Developer Portfolio",
+            "email": sender_email
+        },
+        "to": [
+            {
+                "email": receiver_email
+            }
+        ],
+        "replyTo": {
+            "email": email
+        },
+        "subject": "New Recruiter Message - Mohan Portfolio",
+        "textContent": (
+            f"New message from your portfolio\n\n"
+            f"Name: {name}\n"
+            f"Email: {email}\n"
+            f"Company: {company or 'Not provided'}\n\n"
+            f"Message:\n{message}"
+        )
+    }
+
+    request = Request(
+        "https://api.brevo.com/v3/smtp/email",
+        data=json.dumps(payload).encode("utf-8"),
+        headers={
+            "api-key": api_key,
+            "Content-Type": "application/json",
+            "Accept": "application/json"
+        },
+        method="POST"
+    )
+
     try:
-
-        if not SMTP_EMAIL or not SMTP_PASSWORD or not RECEIVER_EMAIL:
-            logger.error("Email configuration is missing.")
-            return False
-
-        mail = EmailMessage()
-
-        mail["Subject"] = "New Recruiter Message - Mohan Portfolio"
-        mail["From"] = SMTP_EMAIL
-        mail["To"] = RECEIVER_EMAIL
-        mail["Reply-To"] = email
-
-        email_body = f"""
-Hello Mohan,
-
-You have received a new message from your portfolio website.
-
-Recruiter Details
-----------------------------
-
-Name: {name}
-
-Email: {email}
-
-Company: {company or "Not provided"}
-
-Message:
-{message}
-
-----------------------------
-
-You can reply directly to this email to contact the recruiter.
-
-Regards,
-Mohan Portfolio Notification System
-"""
-
-        mail.set_content(email_body)
-
-        context = ssl.create_default_context()
-
-        with smtplib.SMTP(
-            SMTP_HOST,
-            SMTP_PORT,
-            timeout=20
-        ) as server:
-
-            server.ehlo()
-
-            server.starttls(context=context)
-
-            server.ehlo()
-
-            server.login(
-                SMTP_EMAIL,
-                SMTP_PASSWORD
+        with urlopen(request, timeout=30) as response:
+            logger.info(
+                "Brevo email accepted: %s",
+                response.status
             )
 
-            server.send_message(mail)
-
-        logger.info("Recruiter email sent successfully.")
-
-        return True
-
-    except Exception as error:
-
+    except HTTPError as error:
         logger.error(
-            "Email notification failed: %s",
-            type(error).__name__
+            "Brevo API error: %s",
+            error.code
         )
 
-        return False
+    except URLError as error:
+        logger.error(
+            "Brevo connection error: %s",
+            error.reason
+        )
+
+    except Exception as error:
+        logger.error(
+            "Email sending failed: %s",
+            type(error).__name__
+        )
