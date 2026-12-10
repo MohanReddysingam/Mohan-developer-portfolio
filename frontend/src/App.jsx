@@ -317,7 +317,7 @@ function App() {
                 <span>CSS</span>
                 <span>JavaScript</span>
                 <span>FastAPI</span>
-                <span>SQLite</span>
+                <span>PostgreSQL</span>
               </div>
 
               <a
